@@ -27,6 +27,7 @@ from .objects import (
     SupportedExt,
 )
 from .pipeline import Pipeline
+from .utils import PlaceholderBuffer, ResultBuffer
 
 try:
     from .docling_ import (
@@ -157,9 +158,11 @@ __all__ = [
     "PipelineBySize",
     "PipelineSize",
     "PipelineType",
+    "PlaceholderBuffer",
     "Range",
     "Ranges",
     "Result",
+    "ResultBuffer",
     "ResultBufferConfig",
     "Status",
     "SupportedExt",

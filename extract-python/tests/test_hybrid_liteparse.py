@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterable, Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from types import TracebackType
+from typing import TYPE_CHECKING, Self
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,8 +14,10 @@ from extract_core import (
     LiteParseRouterConfig,
     OutputFormat,
     Pages,
+    PlaceholderBuffer,
     Range,
     Result,
+    ResultBuffer,
     Status,
 )
 
@@ -23,6 +26,19 @@ from extract_python.hybrid_liteparse_ import LiteParseRouter
 
 if TYPE_CHECKING:
     from liteparse.types import PageComplexityStats
+
+
+class _MockBuffer[R](PlaceholderBuffer[R]):
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        return
 
 
 def _make_complexity(
@@ -155,6 +171,7 @@ class _PageCapture:
         pages: Iterable[InputPages],
         output_format: OutputFormat,  # noqa: ARG002
         output_path: Path,  # noqa: ARG002
+        buffer: ResultBuffer,  # noqa: ARG002
     ) -> AsyncIterable[Result]:
         current = None
         mocked_output = ConversionOutput(path=Path(""), pages=Pages(), confidence=0.8)
@@ -188,6 +205,7 @@ async def test_hybrid_liteparse(docs: list[InputDoc], tmpdir: Path) -> None:
         ),
     ]
     liteparse.compute_complexities.return_value = mocked_complexities
+    liteparse.result_buffer = MagicMock(return_value=_MockBuffer())
     liteparse_capture = _PageCapture()
     liteparse.extract_pages_content = MagicMock(side_effect=liteparse_capture)
     advanced = AsyncMock()

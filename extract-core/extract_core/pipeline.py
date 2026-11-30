@@ -8,6 +8,7 @@ from icij_common.registrable import RegistrableFromConfig
 from extract_core import BasePipelineConfig
 
 from .objects import InputDoc, InputPages, OutputFormat, Result
+from .utils import ResultBuffer
 
 
 class Pipeline[C: BasePipelineConfig](RegistrableFromConfig, ABC):
@@ -26,8 +27,12 @@ class Pipeline[C: BasePipelineConfig](RegistrableFromConfig, ABC):
         pages: Iterable[InputPages],
         output_format: OutputFormat,
         output_path: Path,
+        buffer: ResultBuffer,
     ) -> AsyncIterable[Result]: ...
 
     @classmethod
     def _from_config(cls, config: C) -> Self:
         return cls(config)
+
+    @abstractmethod
+    def result_buffer(self) -> ResultBuffer: ...

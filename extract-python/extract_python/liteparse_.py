@@ -24,6 +24,7 @@ from extract_core import (
     PipelineType,
     Range,
     Result,
+    ResultBuffer,
     Status,
     SupportedExt,
 )
@@ -32,7 +33,6 @@ from pydantic import TypeAdapter
 
 from .constants import ARTIFACTS, DEFAULT_MD_PAGE_SEP
 from .utils import (
-    ResultBuffer,
     UsageTracker,
     _run_with_concurrency,
     chunk_docs,
@@ -146,7 +146,7 @@ class LiteParsePipeline(Pipeline):
                 raise NotImplementedError(fmt)
         result_queue = asyncio.Queue()
         # Buffer partial conversion to filesystem as large docs are chunked into pieces
-        with self._result_buffer() as buffer:
+        with self.result_buffer() as buffer:
             publisher = self._parse_publisher(pages, liteparse_o_fmt, result_queue)
             consumer = self._parse_consumer(
                 result_queue, buffer, postprocess_fn, output_path
@@ -340,8 +340,7 @@ class LiteParsePipeline(Pipeline):
         with executor:
             yield executor
 
-    def _result_buffer(self) -> ResultBuffer:
-
+    def result_buffer(self) -> ResultBuffer:
         buffer = ResultBuffer(
             max_size_bytes=self._config.result_buffer.max_size,
             root=self._config.result_buffer.root,

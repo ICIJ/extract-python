@@ -12,11 +12,7 @@ from typing import Any, Self
 
 from docling.datamodel.document import ConversionAssets
 from docling.datamodel.pipeline_options import PipelineOptions
-from docling.datamodel.settings import (
-    DEFAULT_PAGE_RANGE,
-    AppSettings,
-    scoped,
-)
+from docling.datamodel.settings import DEFAULT_PAGE_RANGE, AppSettings, scoped
 from docling.document_converter import DocumentConverter, FormatOption
 from docling_core.types import DoclingDocument
 
@@ -35,6 +31,7 @@ from extract_core import (
     PipelineType,
     Range,
     Result,
+    ResultBuffer,
     Status,
 )
 from icij_common.pydantic_utils import merge_configs
@@ -42,13 +39,7 @@ from pydantic import ConfigDict, field_serializer
 from pydantic_core.core_schema import SerializerFunctionWrapHandler
 
 from .constants import ARTIFACTS, DEFAULT_MD_PAGE_SEP
-from .utils import (
-    ResultBuffer,
-    batch_per_pages,
-    chdir,
-    path_to_artifacts_dirname,
-    write_pages,
-)
+from .utils import batch_per_pages, chdir, path_to_artifacts_dirname, write_pages
 
 logger = logging.getLogger(__name__)
 
@@ -78,48 +69,51 @@ class DoclingPipeline(Pipeline):
     ) -> AsyncIterable[Result]:
         settings = self._config.settings
         logger.info("starting extraction with settings: %s", settings)
-        with self._scoped_settings:
+        with self._scoped_settings, self.result_buffer() as buffer:
             max_page_batches = settings.perf.max_page_batches
             page_batch_size = settings.perf.page_batch_size
-            pages = batch_per_pages(
+            batches = batch_per_pages(
                 docs, page_batch_size, max_page_batches=max_page_batches
             )
-            async for res in self.extract_pages_content(
-                pages, output_format, output_path
-            ):
-                yield res
+            for pages in batches:
+                async for res in self.extract_pages_content(
+                    pages, output_format, output_path, buffer
+                ):
+                    yield res
 
     async def extract_pages_content(
         self,
         pages: Iterable[InputPages],
         output_format: OutputFormat,
         output_path: Path,
+        buffer: "ResultBuffer",
     ) -> AsyncIterable[Result]:
-        with self._result_buffer as buffer:
-            for input_pages in pages:
-                page_range = list({pages.page_range for pages in input_pages})
-                if len(page_range) > 1:
-                    msg = "convert_all only accept 1 page range for all docs"
-                    raise ValueError(msg)
-                page_range = page_range[0]
-                page_range = _docling_range(page_range)
-                docling_docs = (pages.doc.to_docling() for pages in input_pages)
-                outputs = self._converter.convert_all(
-                    docling_docs, raises_on_error=False, page_range=page_range
+        page_range = list({input_pages.page_range for input_pages in pages})
+        if len(page_range) > 1:
+            msg = "convert_all only accept 1 page range for all docs"
+            raise ValueError(msg)
+        page_range = page_range[0]
+        page_range = _docling_range(page_range)
+        docling_docs = (input_pages.doc.to_docling() for input_pages in pages)
+        outputs = self._converter.convert_all(
+            docling_docs, raises_on_error=False, page_range=page_range
+        )
+        processed = iter(pages)
+        sentinel = object()
+        while True:
+            res = await asyncio.to_thread(next, outputs, sentinel)
+            if res is sentinel:
+                break
+            input_pages = next(processed)
+            is_complete = buffer.add(input_pages, res)
+            if is_complete:
+                doc_pages = buffer.pop_complete(input_pages.doc_idx)
+                yield _to_result(
+                    doc_pages,
+                    input_pages.doc,
+                    output_format,
+                    output_path=output_path,
                 )
-                processed = iter(input_pages)
-                sentinel = object()
-                while True:
-                    res = await asyncio.to_thread(next, outputs, sentinel)
-                    if res is sentinel:
-                        break
-                    pages = next(processed)
-                    is_complete = buffer.add(pages, res)
-                    if is_complete:
-                        doc_pages = buffer.pop_complete(pages.doc_idx)
-                        yield _to_result(
-                            doc_pages, pages.doc, output_format, output_path=output_path
-                        )
 
     @property
     def _scoped_settings(self) -> AbstractContextManager[AppSettings]:
@@ -129,8 +123,7 @@ class DoclingPipeline(Pipeline):
         )
         return docling_settings
 
-    @property
-    def _result_buffer(self) -> ResultBuffer:
+    def result_buffer(self) -> ResultBuffer:
         buffer = ResultBuffer(
             max_size_bytes=self._config.result_buffer.max_size,
             root=self._config.result_buffer.root,

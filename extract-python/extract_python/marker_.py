@@ -12,8 +12,10 @@ from extract_core import (
     OutputFormat,
     Pipeline,
     PipelineType,
+    PlaceholderBuffer,
     Range,
     Result,
+    ResultBuffer,
     Status,
 )
 
@@ -34,7 +36,9 @@ class MarkerPipeline(Pipeline):
         self, docs: Iterable[InputDoc], output_format: OutputFormat, output_path: Path
     ) -> AsyncIterable[Result]:
         pages = (doc.to_all_pages(doc_ix) for doc_ix, doc in enumerate(docs))
-        async for res in self.extract_pages_content(pages, output_format, output_path):
+        async for res in self.extract_pages_content(
+            pages, output_format, output_path, self.result_buffer()
+        ):
             yield res
 
     async def extract_pages_content(
@@ -42,6 +46,7 @@ class MarkerPipeline(Pipeline):
         pages: Iterable[InputPages],
         output_format: OutputFormat,
         output_path: Path,
+        buffer: ResultBuffer,  # noqa: ARG002
     ) -> AsyncIterable[Result]:
         from marker.config.parser import ConfigParser  # noqa: PLC0415
         from marker.converters.pdf import PdfConverter  # noqa: PLC0415
@@ -67,6 +72,9 @@ class MarkerPipeline(Pipeline):
                 input_pages.doc, converter, output_format, output_path
             )
             yield res
+
+    def result_buffer(self) -> ResultBuffer:
+        return PlaceholderBuffer()
 
 
 def _to_marker_page_range(rng: Range) -> str:
