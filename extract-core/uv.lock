@@ -498,6 +498,7 @@ dependencies = [
     { name = "icij-common" },
     { name = "pydantic" },
     { name = "pydantic-extra-types", extra = ["pycountry"] },
+    { name = "pympler" },
 ]
 
 [package.optional-dependencies]
@@ -527,6 +528,7 @@ requires-dist = [
     { name = "icij-common", specifier = ">=0.8.2,<0.10" },
     { name = "pydantic", specifier = "~=2.13" },
     { name = "pydantic-extra-types", extras = ["pycountry"], specifier = "~=2.11.1" },
+    { name = "pympler", specifier = "~=1.1" },
     { name = "typer", marker = "extra == 'cli'", specifier = "~=0.21.2" },
 ]
 provides-extras = ["cli"]
@@ -1459,6 +1461,18 @@ name = "pylatexenc"
 version = "2.10"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/5d/ab/34ec41718af73c00119d0351b7a2531d2ebddb51833a36448fc7b862be60/pylatexenc-2.10.tar.gz", hash = "sha256:3dd8fd84eb46dc30bee1e23eaab8d8fb5a7f507347b23e5f38ad9675c84f40d3", size = 162597, upload-time = "2021-04-06T07:56:07.854Z" }
+
+[[package]]
+name = "pympler"
+version = "1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/dd/37/c384631908029676d8e7213dd956bb686af303a80db7afbc9be36bc49495/pympler-1.1.tar.gz", hash = "sha256:1eaa867cb8992c218430f1708fdaccda53df064144d1c5656b1e6f1ee6000424", size = 179954, upload-time = "2024-06-28T19:56:06.563Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/79/4f/a6a2e2b202d7fd97eadfe90979845b8706676b41cbd3b42ba75adf329d1f/Pympler-1.1-py3-none-any.whl", hash = "sha256:5b223d6027d0619584116a0cbc28e8d2e378f7a79c1e5e024f9ff3b673c58506", size = 165766, upload-time = "2024-06-28T19:56:05.087Z" },
+]
 
 [[package]]
 name = "pypdfium2"

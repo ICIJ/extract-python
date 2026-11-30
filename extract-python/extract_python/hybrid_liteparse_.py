@@ -15,6 +15,7 @@ from extract_core import (
     Pipeline,
     PipelineType,
     Result,
+    ResultBuffer,
 )
 
 from .liteparse_ import LiteParsePipeline
@@ -68,23 +69,30 @@ class HybridLiteParsePipeline(Pipeline):
         advanced = Pipeline.from_config(config.advanced)
         return cls(router, liteparse, advanced)
 
+    def result_buffer(self) -> ResultBuffer:
+        return self._liteparse.result_buffer()
+
     async def extract_content(
         self, docs: Iterable[InputDoc], output_format: OutputFormat, output_path: Path
     ) -> AsyncIterable[Result]:
         complexities = await self._liteparse.compute_complexities(docs)
         simple, advanced = self._route(complexities)
-        async for res in self.extract_pages_content(simple, output_format, output_path):
-            yield res
-        async for res in self.extract_pages_content(
-            advanced, output_format, output_path
-        ):
-            yield res
+        with self.result_buffer() as buffer:
+            async for res in self.extract_pages_content(
+                simple, output_format, output_path, buffer
+            ):
+                yield res
+            async for res in self.extract_pages_content(
+                advanced, output_format, output_path, buffer
+            ):
+                yield res
 
     async def extract_pages_content(
         self,
         pages: Iterable[InputPages],
         output_format: OutputFormat,
         output_path: Path,
+        buffer: ResultBuffer,
     ) -> AsyncIterable[Result]:
         pages = _ensure_same_parser(pages)
         first = next(pages, None)
@@ -94,7 +102,7 @@ class HybridLiteParsePipeline(Pipeline):
         is_advanced = first.metadata[_IS_ADVANCED]
         pipeline = self._advanced if is_advanced else self._liteparse
         async for res in pipeline.extract_pages_content(
-            pages, output_format, output_path
+            pages, output_format, output_path, buffer
         ):
             yield res
 

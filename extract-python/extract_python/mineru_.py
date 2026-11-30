@@ -14,7 +14,9 @@ from extract_core import (
     OutputFormat,
     Pipeline,
     PipelineType,
+    PlaceholderBuffer,
     Result,
+    ResultBuffer,
     Status,
 )
 from extract_core.objects import Range
@@ -38,7 +40,9 @@ class MinerUPipeline(Pipeline):
         self, docs: Iterable[InputDoc], output_format: OutputFormat, output_path: Path
     ) -> AsyncIterable[Result]:
         pages = (doc.to_all_pages(doc_ix) for doc_ix, doc in enumerate(docs))
-        async for res in self.extract_pages_content(pages, output_format, output_path):
+        async for res in self.extract_pages_content(
+            pages, output_format, output_path, self.result_buffer()
+        ):
             yield res
 
     async def extract_pages_content(
@@ -46,6 +50,7 @@ class MinerUPipeline(Pipeline):
         pages: Iterable[InputPages],
         output_format: OutputFormat,
         output_path: Path,
+        buffer: ResultBuffer,  # noqa: ARG002
     ) -> AsyncIterable[Result]:
         with reset_env():
             os.environ["MINERU_DEVICE_MODE"] = self._device
@@ -71,6 +76,9 @@ class MinerUPipeline(Pipeline):
                 yield _process_doc(
                     doc, res, output_format=output_format, output_path=output_path
                 )
+
+    def result_buffer(self) -> ResultBuffer:
+        return PlaceholderBuffer()
 
 
 def _to_mineru_page_range(rng: Range) -> str:
