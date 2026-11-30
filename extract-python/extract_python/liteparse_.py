@@ -126,14 +126,18 @@ class LiteParsePipeline(Pipeline):
         else:
             pages = chunk_docs(docs, self._config.page_batch_size)
         logger.info("parsing pages...")
-        async for res in self.extract_pages_content(pages, output_format, output_path):
-            yield res
+        with self.result_buffer() as buffer:
+            async for res in self.extract_pages_content(
+                pages, output_format, output_path, buffer
+            ):
+                yield res
 
     async def extract_pages_content(
         self,
         pages: Iterable[InputPages],
         output_format: OutputFormat,
         output_path: Path,
+        buffer: ResultBuffer,
     ) -> AsyncIterable[Result]:
         match output_format:
             case OutputFormat.MARKDOWN:
@@ -146,13 +150,12 @@ class LiteParsePipeline(Pipeline):
                 raise NotImplementedError(fmt)
         result_queue = asyncio.Queue()
         # Buffer partial conversion to filesystem as large docs are chunked into pieces
-        with self.result_buffer() as buffer:
-            publisher = self._parse_publisher(pages, liteparse_o_fmt, result_queue)
-            consumer = self._parse_consumer(
-                result_queue, buffer, postprocess_fn, output_path
-            )
-            async for res in publish_and_consume(publisher, consumer=consumer):
-                yield res
+        publisher = self._parse_publisher(pages, liteparse_o_fmt, result_queue)
+        consumer = self._parse_consumer(
+            result_queue, buffer, postprocess_fn, output_path
+        )
+        async for res in publish_and_consume(publisher, consumer=consumer):
+            yield res
 
     async def _group_per_page_range_and_orientation(
         self, docs: Iterable[InputDoc]
